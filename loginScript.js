@@ -74,6 +74,28 @@ document.addEventListener("DOMContentLoaded", () => {
             ? "Creating account..."
             : "Logging in...";
 
+            try{
+            const res = await fetch(`${API_BASE}${endpoint}`,{
+                method: "POST",
+                headers:{"Content-Type": "application/json"},
+                body: JSON.stringify({ username, password }),
+            });
+
+            let data;
+            try {
+                data = await res.json();
+            } catch (_){
+                data={};
+            }
+
+            if (!res.ok){
+                const msg =
+                    data.error ||
+                    `Error: ${isRegister ? "registration":"login"}failed (HTTP ${res.status})`;
+                statusLabel.textContent = msg;
+                return;
+            }
+
             // expecting uhh {token, user:{ ... }}
             if (!data.token || !data.user){
                 statusLabel.textContent = "Success, but missing token/user from server :(";
