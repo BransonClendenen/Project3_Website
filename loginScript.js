@@ -4,56 +4,96 @@
 //if login is successful, then data pulled from api, gets structured into a data array
 //then everything loads for the client
 
-const exampleData = [
-    {enemies: "50", time: "180", exp: "43", gold: "5"},
-    {enemies: "35", time: "70", exp: "24", gold: "2"}
-]
-let exampleName = "Branquavious Johnson"
+//same api godot client uses
+//const API_BASE = "http://192.168.1.126:3000/api/auth";
+const API_BASE = "http://localhost:3000/api/auth";
+//const API_BASE = "/api/auth";
 
-document.addEventListener("DOMContentLoaded", () => {
-    if (window.location.pathname.endsWith("battlelog.html")){
-        createLog(exampleData);
-        loadUsername(exampleName);
+//auth storage
+function setAuth(token, user){
+    if (token && user){
+        localStorage.setItem("auth_token", token);
+        localStorage.setItem("user", JSON.stringify(user));
     }
-    if (window.location.pathname.endsWith("blog.html")){
-        loadUsername(exampleName);
-    }
-});
-
-if(window.location.search != ""){
-    let queryString = window.location.search;
-    const params = new URLSearchParams(queryString);
-
-    let output = "";
-    output += `Username: ${params.get('username')} <br>`;
-    output += `Password: ${params.get('password')} <br>`;
-
-    //TODO:
-    //use inputs to check api, if valid allow user to access other pages
-    //otherwise have user either re-enter info or create account
 }
 
-let loginForm = document.getElementById("loginForm")
+function clearAuth(){
+    localStorage.removeItem("auth_token");
+    localStorage.removeItem("user");
+}
 
-loginForm.addEventListener("submit", function(form){
-    form.preventDefault();
+function getToken(){
+    return localStorage.getItem("auth_token") || "";
+}
 
-    const btn = form.submitter.value
-
-    if(btn === "Sign In"){
-        console.log("logging in")
-        //do login shit
-        window.location.href = "battlelog.html";
-    }else if(btn === "Make Account"){
-        console.log("make an account")
-        //do account making shit
-        window.location.href = "battlelog.html";
+function getStoredUser(){
+    try{
+        const raw = localStorage.getItem("user");
+        if (!raw) return null;
+        return JSON.parse(raw);
+    }catch (e)
+    {
+        console.error("hey asshole, failed to parse stored user", e);
+        return null;
     }
-})
+}
 
+document.addEventListener("DOMContentLoaded", () => {
+    const loginForm = document.getElementById("loginForm");
+    const statusLabel = document.getElementById("loginStatus");
 
+    //if already logged in, they go to battlelog
+    if (getToken() && getStoredUser()){
+        window.location.href = "battlelog.html";
+        return;
+    }
 
+    if (!loginForm)
+        return;
 
+    loginForm.addEventListener("submit", async (event) =>{
+        event.preventDefault();
 
+        const btnValue = event.submitter ? event.submitter.value : "Sign In";
 
+        const usernameInput = document.getElementById("username");
+        const passwordInput = document.getElementById("password");
 
+        const username = (usernameInput?.value || "").trim();
+        const password = passwordInput?.value || "";
+
+        if (!username || !password)
+        {
+            statusLabel.textContent = "Please enter both username and password.";
+            return;
+        }
+        const isRegister = btnValue === "Make Account";
+        const endpoint = isRegister ? "/register" : "/login";
+
+        statusLabel.textContent = isRegister
+            ? "Creating account..."
+            : "Logging in...";
+
+            // expecting uhh {token, user:{ ... }}
+            if (!data.token || !data.user){
+                statusLabel.textContent = "Success, but missing token/user from server :(";
+                return;
+            }
+
+            setAuth(data.token, data.user);
+
+            statusLabel.textContent = isRegister
+                ? `Account created for ${data.user.username}. REDIRECTING, DO NOT MOVE...`
+                : `Logged in as ${data.user.username}. REDIRECTING, DO NOT MOVE...`;
+
+            // little delay but literally purely for UX; remove this if you want instant jump
+            setTimeout(() =>{
+                window.location.href = "battlelog.html";
+            }, 400);
+        }catch (err)
+        {
+            console.error("Auth request failed:", err);
+            statusLabel.textContent = "Network error, please try again.";
+        }
+    });
+});
