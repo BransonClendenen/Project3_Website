@@ -3,95 +3,178 @@
 //essentially the user logs in, login manages any incorrect or uncreated accounts
 //if login is successful, then data pulled from api, gets structured into a data array
 //then everything loads for the client
+//FINIFHED
 
-const profileData = [
-    {health: "2", speed: "4", attack_damage: "9", attack_speed: "7"}
-]
+//CONNECT MEEEEE
+const API_BASE_AUTH = "/api/auth";
+const API_BASE_GAME = "/api/game";
 
-const exampleData = [
-    {enemies: "50", time: "180", exp: "43", gold: "5"},
-    {enemies: "35", time: "70", exp: "24", gold: "2"}
-]
-let exampleName = "Branquavious Johnson"
-
-document.addEventListener("DOMContentLoaded", () => {
-    if (window.location.pathname.endsWith("battlelog.html")){
-        createProfileData(profileData);
-        createLog(exampleData);
-        loadUsername(exampleName);
+function getToken(){
+    return localStorage.getItem("auth_token") || "";
+}
+function getStoredUser(){
+    try{
+        const raw = localStorage.getItem("user");
+        if (!raw)
+            return null;
+        return JSON.parse(raw);
+    }catch (e)
+    {
+        console.error("Failed to parse stored user:", e);
+        return null;
     }
-    if (window.location.pathname.endsWith("blog.html")){
-        loadUsername(exampleName);
-    }
-});
-
-if(window.location.search != ""){
-    let queryString = window.location.search;
-    const params = new URLSearchParams(queryString);
-
-    let output = "";
-    output += `Username: ${params.get('username')} <br>`;
-    output += `Password: ${params.get('password')} <br>`;
-
-    //TODO:
-    //use inputs to check api, if valid allow user to access other pages
-    //otherwise have user either re-enter info or create account
 }
 
-//navbar buttons bullshit
-let toBattleButton = document.getElementById("toBattle")
-let toBlogButton = document.getElementById("toBlog")
-let logOutButton = document.getElementById("logOut")
+function clearAuth(){
+    localStorage.removeItem("auth_token");
+    localStorage.removeItem("user");
+}
+function requireAuth(){
+    const token = getToken();
+    const user = getStoredUser();
 
-toBattleButton.addEventListener("click", function() {
-    console.log("button battle")
-    window.location.href = "battlelog.html";
+    if (!token || !user){
+        window.location.href = "login.html";
+        return null;
+    }
+
+    return user;
+}
+
+
+document.addEventListener("DOMContentLoaded",() =>{
+    const path = window.location.pathname;
+
+    const toBattleButton = document.getElementById("toBattle");
+    const toBlogButton = document.getElementById("toBlog");
+    const logOutButton = document.getElementById("logOut");
+
+    if (toBattleButton){
+        toBattleButton.addEventListener("click", () => {
+            window.location.href = "battlelog.html";
+        });
+    }
+
+    if (toBlogButton){
+        toBlogButton.addEventListener("click", () =>{
+            window.location.href = "blog.html";
+        });
+    }
+
+    if (logOutButton) {
+        logOutButton.addEventListener("click", ()=>{
+            console.log("Logging out, clearing auth...");
+            clearAuth();
+
+            window.location.href = "login.html";
+        });
+    }
+
+    const user = requireAuth();
+    if (!user) return;
+
+    loadUsername(user.username);
+
+    if (path.endsWith("battlelog.html")){
+        const profileData=[
+            {
+                coins: user.profile_coins,
+                health: user.profile_max_health,
+                speed: user.profile_speed,
+                attack_damage: user.profile_attack_damage,
+                attack_speed: user.profile_attack_speed,
+            },];
+
+        createProfileData(profileData);
+
+        //LOAD HISTORY FROM API
+        loadHistoryFromAPI(); // real history btw factchecked true
+    }
 });
 
-toBlogButton.addEventListener("click", function() {
-    window.location.href = "blog.html";
-    console.log("button blog")
-});
+async function loadHistoryFromAPI(){
+    const token = getToken();
+    if (!token)
+        return;
 
-logOutButton.addEventListener("click", function() {
-    window.location.href = "login.html";
-    console.log("button login")
-    //clear any user data
-});
+    try{
+        const res = await fetch(`${API_BASE_GAME}/history`, {
+            headers:{
+                "Authorization": `Bearer ${token}`,
+            },
+        });
 
-//lets see if i cant figure out how to do this without blowing up everything
-//dyamically create divs based on the api information
+        if (!res.ok) {
+            console.error("Failed to fetch history:", res.status);
+            return;
+        }
+
+        const rows = await res.json();
+
+        //transformed into format createLog expects
+        const mapped = rows.map((run) => ({
+            enemies: run.enemies_killed,
+            time: run.time_survived,
+            exp: run.exp_earned,
+            gold: run.coins_collected,
+            created_at: run.created_at,
+        }));
+
+        createLog(mapped);
+    }catch (err)
+    {
+        console.error("there was an error calling /api/game/history:", err);
+    }
+}
 
 function createProfileData(data){
-    console.log("creating Profile info")
-    const container = document.getElementById("profileDiv")
+    console.log("creating Profile info");
+    const container = document.getElementById("profileDiv");
+    if (!container){
+        console.warn("profileDiv container not found.");
+        return;
+    }
 
-    data.forEach(item =>{
+    container.innerHTML = "";
+
+    data.forEach((item) => {
+        const coins = document.createElement("p");
+        coins.textContent = "Profile Coins: " + item.coins;
+
         const health = document.createElement("p");
         health.textContent = "Max Health Level: " + item.health;
-        
+
         const speed = document.createElement("p");
         speed.textContent = "Speed Level: " + item.speed;
-        
-        const attack_damage = document.createElement("p");
-        attack_damage.textContent = "Attack Damage Level: " + item.attack_damage;
-        
-        const attack_speed = document.createElement("p");
-        attack_speed.textContent = "Attack Speed Level: " + item.attack_speed;
 
+        const attack_damage = document.createElement("p");
+        attack_damage.textContent =
+            "Attack Damage Level: " + item.attack_damage;
+
+        const attack_speed = document.createElement("p");
+        attack_speed.textContent =
+            "Attack Speed Level: " + item.attack_speed;
+
+        container.appendChild(coins);
         container.appendChild(health);
         container.appendChild(speed);
         container.appendChild(attack_damage);
         container.appendChild(attack_speed);
-    })
+    });
 }
 
 function createLog(data){
-    console.log("CREATING LOG");
-    const container = document.getElementById("containerLog")
+    console.log("CREATING LOG, DO NOT MOVE");
+    const container = document.getElementById("containerLog");
 
-    //dynamically creating each card, apply style, and send to screen
-    data.forEach(item => {
+    if (!container){
+        console.warn("containerLog not found.");
+        return;
+    }
+
+
+
+    data.forEach((item) => {
         const log = document.createElement("div");
         log.classList.add("battleDiv");
 
@@ -107,23 +190,24 @@ function createLog(data){
         const goldLabel = document.createElement("p");
         goldLabel.textContent = "Gold Collected: " + item.gold;
 
+        //rhis is for date and time
+        if (item.created_at){
+            const dateLabel = document.createElement("p");
+            dateLabel.textContent = "Run Date: " + item.created_at;
+            log.appendChild(dateLabel);
+        }
+
         log.appendChild(enemiesLabel);
         log.appendChild(timeLabel);
         log.appendChild(expLabel);
         log.appendChild(goldLabel);
         container.appendChild(log);
-    })
+    });
 }
 
-//update the statusLabel to the profile name of whoever logged in
-function loadUsername(data){
+function loadUsername(name){
     const label = document.getElementById("statusLabel");
-    label.innerHTML = data;
+    if (!label)
+        return;
+    label.textContent=name;
 }
-
-
-
-
-
-
-

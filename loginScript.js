@@ -4,10 +4,10 @@
 //if login is successful, then data pulled from api, gets structured into a data array
 //then everything loads for the client
 
-//same api godot client uses
+//same api godot client uses ignore the other two
 //const API_BASE = "http://192.168.1.126:3000/api/auth";
-const API_BASE = "http://localhost:3000/api/auth";
-//const API_BASE = "/api/auth";
+//const API_BASE = "http://localhost:3000/api/auth";
+const API_BASE = "/api/auth";
 
 //auth storage
 function setAuth(token, user){
